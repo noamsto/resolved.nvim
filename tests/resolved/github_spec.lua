@@ -1,5 +1,67 @@
 local github = require("resolved.github")
 
+describe("GitHub batch fetching", function()
+  local fetch = github.fetch
+
+  after_each(function()
+    github.fetch = fetch
+  end)
+
+  it("completes an empty batch immediately", function()
+    local results
+    github.fetch_batch({}, function(batch)
+      results = batch
+    end)
+    assert.same({}, results)
+  end)
+
+  it("bounds outstanding requests and fetches each URL once, even on errors", function()
+    local refs = {}
+    for i = 1, 1000 do
+      local ref = {
+        owner = "a",
+        repo = "b",
+        number = i,
+        type = "issue",
+        url = "https://github.com/a/b/issues/" .. i,
+      }
+      table.insert(refs, ref)
+      table.insert(refs, ref)
+    end
+
+    local pending = {}
+    local started, peak, completed = 0, 0, 0
+    github.fetch = function(_, _, number, _, callback)
+      started = started + 1
+      table.insert(pending, function()
+        if number == 1 then
+          callback("not found")
+        else
+          callback(nil, { title = tostring(number) })
+        end
+      end)
+      peak = math.max(peak, #pending)
+    end
+
+    local results
+    github.fetch_batch(refs, function(batch)
+      completed = completed + 1
+      results = batch
+    end)
+    while #pending > 0 do
+      assert.equals(0, completed)
+      table.remove(pending, 1)()
+    end
+
+    assert.equals(8, peak)
+    assert.equals(1000, started)
+    assert.equals(1, completed)
+    assert.equals(1000, vim.tbl_count(results))
+    assert.equals("not found", results[refs[1].url].err)
+    assert.equals("1000", results[refs[#refs].url].state.title)
+  end)
+end)
+
 describe("GitHub auth", function()
   it("should check auth asynchronously", function()
     local completed = false
