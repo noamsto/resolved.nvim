@@ -60,6 +60,42 @@ describe("GitHub batch fetching", function()
     assert.equals("not found", results[refs[1].url].err)
     assert.equals("1000", results[refs[#refs].url].state.title)
   end)
+
+  it("reports each completed distinct fetch before the final callback", function()
+    local refs = {}
+    for i = 1, 5 do
+      local ref = {
+        owner = "a",
+        repo = "b",
+        number = i,
+        type = "issue",
+        url = "https://github.com/a/b/issues/" .. i,
+      }
+      table.insert(refs, ref)
+      table.insert(refs, ref)
+    end
+
+    local pending = {}
+    github.fetch = function(_, _, number, _, callback)
+      table.insert(pending, function()
+        callback(nil, { title = tostring(number) })
+      end)
+    end
+
+    local progress, completed = {}, 0
+    github.fetch_batch(refs, function()
+      completed = completed + 1
+    end, function(done, total)
+      assert.equals(0, completed)
+      table.insert(progress, { done, total })
+    end)
+    while #pending > 0 do
+      table.remove(pending, 1)()
+    end
+
+    assert.same({ { 1, 5 }, { 2, 5 }, { 3, 5 }, { 4, 5 }, { 5, 5 } }, progress)
+    assert.equals(1, completed)
+  end)
 end)
 
 describe("GitHub auth", function()

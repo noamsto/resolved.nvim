@@ -166,7 +166,8 @@ local MAX_CONCURRENT_FETCHES = 8
 ---Fetch each URL once per batch, limiting concurrent gh processes.
 ---@param refs {owner: string, repo: string, number: integer, type: "issue"|"pr", url: string}[]
 ---@param callback fun(results: table<string, {err?: string, state?: resolved.IssueState}>)
-function M.fetch_batch(refs, callback)
+---@param on_item? fun(done: integer, total: integer)
+function M.fetch_batch(refs, callback, on_item)
   local results = {}
   local queue = {}
   local seen = {}
@@ -190,6 +191,9 @@ function M.fetch_batch(refs, callback)
     M.fetch(ref.owner, ref.repo, ref.number, ref.type, function(err, state)
       results[ref.url] = { err = err, state = state }
       pending = pending - 1
+      if on_item then
+        on_item(#queue - pending, #queue)
+      end
       if pending == 0 then
         callback(results)
       elseif next_index <= #queue then

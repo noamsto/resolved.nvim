@@ -404,6 +404,8 @@ local function fetch_and_build_issues(by_url, on_progress, callback)
 
     local issues = build_picker_issues(by_url, states)
     callback(issues)
+  end, function(done, total)
+    on_progress(done, total)
   end)
 end
 
