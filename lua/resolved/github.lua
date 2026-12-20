@@ -161,26 +161,45 @@ function M.fetch(owner, repo, number, type, callback)
   end)
 end
 
----Fetch multiple issues/PRs (sequential for simplicity)
+local MAX_CONCURRENT_FETCHES = 8
+
+---Fetch each URL once per batch, limiting concurrent gh processes.
 ---@param refs {owner: string, repo: string, number: integer, type: "issue"|"pr", url: string}[]
 ---@param callback fun(results: table<string, {err?: string, state?: resolved.IssueState}>)
 function M.fetch_batch(refs, callback)
   local results = {}
-  local pending = #refs
+  local queue = {}
+  local seen = {}
+  for _, ref in ipairs(refs) do
+    if not seen[ref.url] then
+      seen[ref.url] = true
+      table.insert(queue, ref)
+    end
+  end
 
+  local pending = #queue
   if pending == 0 then
     callback(results)
     return
   end
 
-  for _, ref in ipairs(refs) do
+  local next_index = 1
+  local function start_next()
+    local ref = queue[next_index]
+    next_index = next_index + 1
     M.fetch(ref.owner, ref.repo, ref.number, ref.type, function(err, state)
       results[ref.url] = { err = err, state = state }
       pending = pending - 1
       if pending == 0 then
         callback(results)
+      elseif next_index <= #queue then
+        start_next()
       end
     end)
+  end
+
+  for _ = 1, math.min(MAX_CONCURRENT_FETCHES, #queue) do
+    start_next()
   end
 end
 
