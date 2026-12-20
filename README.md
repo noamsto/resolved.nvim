@@ -233,6 +233,8 @@ nvim --headless -c "lua require('plenary.busted').run('tests/resolved/')" -c "qa
 nvim --headless -c "lua require('plenary.busted').run('tests/resolved/patterns_spec.lua')" -c "qa"
 ```
 
+With Nix, the same suite runs as a flake check (`nix build .#checks.<system>.tests`, also run by `nix flake check`).
+
 </details>
 
 <details>
