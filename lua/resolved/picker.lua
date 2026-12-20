@@ -404,6 +404,8 @@ local function fetch_and_build_issues(by_url, on_progress, callback)
 
     local issues = build_picker_issues(by_url, states)
     callback(issues)
+  end, function(done, total)
+    on_progress(done, total)
   end)
 end
 
@@ -581,7 +583,6 @@ end
 ---Show GitHub issues picker
 ---@param opts? {force_refresh: boolean?}
 function M.show_issues_picker(opts)
-  opts = opts or {}
   local resolved = require("resolved")
 
   -- Verify setup
@@ -631,7 +632,13 @@ function M.show_issues_picker(opts)
         { id = notif_id, timeout = false }
       )
 
-      fetch_and_build_issues(by_url, function() end, function(issues)
+      fetch_and_build_issues(by_url, function(fetched, total)
+        vim.notify(
+          string.format("Fetching status: %d/%d issues", fetched, total),
+          vim.log.levels.INFO,
+          { id = notif_id, timeout = false }
+        )
+      end, function(issues)
         -- Step 5: Replace notification with success message that auto-dismisses
         vim.notify(
           string.format("Found %d issues", #issues),
