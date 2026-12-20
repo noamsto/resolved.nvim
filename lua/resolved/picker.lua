@@ -632,7 +632,13 @@ function M.show_issues_picker(opts)
         { id = notif_id, timeout = false }
       )
 
-      fetch_and_build_issues(by_url, function() end, function(issues)
+      fetch_and_build_issues(by_url, function(fetched, total)
+        vim.notify(
+          string.format("Fetching status: %d/%d issues", fetched, total),
+          vim.log.levels.INFO,
+          { id = notif_id, timeout = false }
+        )
+      end, function(issues)
         -- Step 5: Replace notification with success message that auto-dismisses
         vim.notify(
           string.format("Found %d issues", #issues),
