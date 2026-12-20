@@ -19,12 +19,14 @@ describe("setup lifecycle", function()
   end)
 
   it("should prevent double initialization", function()
-    resolved.setup({ enabled = false })
+    -- Stub auth so setup completes regardless of the host's gh login
+    local github = require("resolved.github")
+    local real_check_auth_async = github.check_auth_async
+    github.check_auth_async = function(callback)
+      callback(true)
+    end
 
-    -- Wait for async setup to complete (or timeout)
-    vim.wait(1000, function()
-      return resolved._setup_done or not resolved._setup_pending
-    end)
+    resolved.setup({ enabled = false })
 
     -- Second call should warn and do nothing
     local warnings = 0
@@ -40,6 +42,7 @@ describe("setup lifecycle", function()
 
     resolved.setup({ enabled = false })
     vim.notify = old_notify
+    github.check_auth_async = real_check_auth_async
 
     assert.equals(1, warnings)
   end)

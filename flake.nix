@@ -43,6 +43,19 @@
           '';
         };
 
+        checks.tests =
+          pkgs.runCommand "resolved-nvim-tests" {
+            nativeBuildInputs = [pkgs.neovim pkgs.gh pkgs.git];
+          } ''
+            cp -r ${./.} src
+            chmod -R u+w src
+            cd src
+            export HOME=$(mktemp -d)
+            PLENARY_DIR=${pkgs.vimPlugins.plenary-nvim} nvim --headless --noplugin -u tests/minimal_init.lua \
+              -c "PlenaryBustedDirectory tests/resolved/ {minimal_init = 'tests/minimal_init.lua', sequential = true}"
+            touch $out
+          '';
+
         # Formatter for nix files
         formatter = pkgs.alejandra;
       };
