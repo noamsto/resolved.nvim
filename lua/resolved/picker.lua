@@ -583,7 +583,6 @@ end
 ---Show GitHub issues picker
 ---@param opts? {force_refresh: boolean?}
 function M.show_issues_picker(opts)
-  opts = opts or {}
   local resolved = require("resolved")
 
   -- Verify setup
